@@ -1,0 +1,1718 @@
+<!DOCTYPE html>
+<html lang="ja" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ユドナリウム ログHTML変換ツール</title>
+<style>
+  :root {
+    --font-sans: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", system-ui, -apple-system, sans-serif;
+    --font-serif: "Hiragino Mincho ProN", "Yu Mincho", "MS PMincho", Georgia, serif;
+    --font-mono: "Cascadia Code", "Consolas", "SFMono-Regular", monospace;
+  }
+
+  html[data-theme="light"] {
+    --bg: #f7f3eb;
+    --bg-elev: #efe9dc;
+    --surface: #fffdf9;
+    --surface-alt: #f3ede1;
+    --text: #26221e;
+    --text-muted: #6e6559;
+    --border: #dfd6c5;
+    --accent: #8c5a1b;
+    --accent-fg: #ffffff;
+    --accent-soft: rgba(140, 90, 27, 0.11);
+    --gm-border: #c59b45;
+    --card-shadow: 2px 3px 7px rgba(55, 42, 22, 0.09);
+    --ok-bg: #e2f4e9; --ok-fg: #146c3a;
+    --err-bg: #fbe7e8; --err-fg: #a62632;
+  }
+
+  html[data-theme="dark"] {
+    --bg: #18181c;
+    --bg-elev: #202026;
+    --surface: #27272f;
+    --surface-alt: #212128;
+    --text: #e2e2e7;
+    --text-muted: #9e9eaa;
+    --border: #3a3a45;
+    --accent: #c92a42;
+    --accent-fg: #ffffff;
+    --accent-soft: rgba(201, 42, 66, 0.2);
+    --gm-border: #d4a84b;
+    --card-shadow: 2px 3px 8px rgba(0, 0, 0, 0.42);
+    --ok-bg: #163626; --ok-fg: #75e8ab;
+    --err-bg: #421922; --err-fg: #ff9aa8;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    line-height: 1.55;
+    overflow-x: hidden;
+  }
+
+  .container {
+    max-width: 960px;
+    width: 100%;
+    margin: 0 auto;
+    padding: 24px 18px 64px;
+  }
+
+  .header-card {
+    background: var(--surface);
+    border-left: 4px solid var(--accent);
+    padding: 16px 20px;
+    margin-bottom: 18px;
+    box-shadow: var(--card-shadow);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .app-title {
+    font-family: var(--font-serif);
+    font-size: clamp(18px, 1.15rem + 0.4vw, 22px);
+    font-weight: 700;
+    margin: 0;
+  }
+  .app-sub {
+    font-size: 12.5px;
+    color: var(--text-muted);
+    margin: 3px 0 0;
+  }
+
+  .seg-ctrl {
+    display: inline-flex;
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    padding: 2px;
+    gap: 2px;
+  }
+  .seg-btn {
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 12px;
+    padding: 5px 10px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .seg-btn.active {
+    background: var(--accent);
+    color: var(--accent-fg);
+    font-weight: 700;
+  }
+
+  .panel {
+    background: var(--surface);
+    padding: 18px 20px;
+    margin-bottom: 16px;
+    box-shadow: var(--card-shadow);
+  }
+
+  .panel-title {
+    font-family: var(--font-serif);
+    font-size: 15.5px;
+    font-weight: 700;
+    color: var(--accent);
+    margin: 0 0 12px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .dropzone {
+    border: 2px dashed var(--border);
+    background: var(--surface-alt);
+    padding: 28px 16px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .dropzone.dragover {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .dropzone-main {
+    font-size: 14.5px;
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+  .dropzone-sub {
+    font-size: 12.5px;
+    color: var(--text-muted);
+  }
+
+  .status-bar {
+    margin-top: 12px;
+    padding: 9px 12px;
+    font-size: 13px;
+    display: none;
+  }
+  .status-bar.ok { display: block; background: var(--ok-bg); color: var(--ok-fg); }
+  .status-bar.err { display: block; background: var(--err-bg); color: var(--err-fg); }
+  .status-bar.info { display: block; background: var(--surface-alt); color: var(--text); }
+
+  .form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 14px;
+  }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+  }
+  .field label {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .field-hint {
+    font-size: 11.5px;
+    color: var(--text-muted);
+  }
+
+  input[type="text"],
+  input[type="number"],
+  select {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 13.5px;
+    outline: none;
+  }
+  input[type="text"]:focus,
+  input[type="number"]:focus,
+  select:focus {
+    border-color: var(--accent);
+  }
+
+  .radio-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .radio-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 8px 10px;
+    background: var(--surface-alt);
+    border: 1px solid var(--border);
+    cursor: pointer;
+    font-size: 13px;
+  }
+  .radio-item input { margin-top: 3px; accent-color: var(--accent); cursor: pointer; }
+  .radio-desc { font-size: 11.5px; color: var(--text-muted); display: block; margin-top: 2px; }
+
+  .gm-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 4px;
+  }
+  .gm-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 9px;
+    background: var(--surface-alt);
+    border: 1px solid var(--border);
+    font-size: 12px;
+    cursor: pointer;
+    user-select: none;
+  }
+  .gm-chip.active {
+    border-color: var(--gm-border);
+    border-left: 4px solid var(--gm-border);
+    font-weight: 700;
+  }
+  .gm-chip input { accent-color: var(--accent); cursor: pointer; }
+
+  .session-table-wrap {
+    overflow-x: auto;
+    margin-top: 10px;
+  }
+  .session-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  .session-table th,
+  .session-table td {
+    text-align: left;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+  }
+  .session-table th {
+    font-size: 11.5px;
+    color: var(--text-muted);
+    background: var(--surface-alt);
+    white-space: nowrap;
+  }
+  .sess-span {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .sess-preview {
+    font-size: 12px;
+    color: var(--text-muted);
+    max-width: 240px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .actions-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .primary-btn {
+    border: none;
+    background: var(--accent);
+    color: var(--accent-fg);
+    padding: 11px 22px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: var(--card-shadow);
+  }
+  .primary-btn:disabled {
+    opacity: 0.45;
+    cursor: default;
+    box-shadow: none;
+  }
+
+  .hidden { display: none !important; }
+
+  @media (max-width: 600px) {
+    .container { padding: 14px 10px 48px; }
+    .panel { padding: 14px 12px; }
+    .sess-preview { display: none; }
+    .primary-btn { width: 100%; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <header class="header-card">
+    <div>
+      <h1 class="app-title">ユドナリウム ログHTML変換ツール</h1>
+      <p class="app-sub">セーブデータ (.zip) またはチャットログ (.xml) から、閲覧用HTMLを生成します（完全オフライン動作）</p>
+    </div>
+    <div class="seg-ctrl" id="toolThemeCtrl" title="カラーモード">
+      <button class="seg-btn active" data-theme="light">ライト</button>
+      <button class="seg-btn" data-theme="dark">ダーク</button>
+    </div>
+  </header>
+
+  <section class="panel">
+    <h2 class="panel-title">1. ファイル読み込み</h2>
+    <div class="dropzone" id="dropzone" tabindex="0">
+      <div class="dropzone-main">ここにユドナリウムの .zip または .xml をドロップ（またはクリックして選択）</div>
+      <div class="dropzone-sub">Udonarium / Udonarium Lily / Udonarium with Fly 対応（fly_chat.xml / chat.xml 自動検出）</div>
+      <input type="file" id="fileInput" accept=".zip,.xml" class="hidden">
+    </div>
+    <div id="statusBar" class="status-bar"></div>
+  </section>
+
+  <div id="configArea" class="hidden">
+    <section class="panel">
+      <h2 class="panel-title">2. 出力設定</h2>
+      <div class="form-grid">
+        <div class="field">
+          <label for="tabSelect">出力するチャットタブ</label>
+          <select id="tabSelect"></select>
+        </div>
+
+        <div class="field">
+          <label for="gapInput">日付（セッション）区切りの最低間隔（分）</label>
+          <input type="number" id="gapInput" value="720" min="1" step="1">
+          <span class="field-hint">例: 720分（12時間）。日付をまたぐ深夜セッションも1つの連続した回としてまとめます。</span>
+        </div>
+
+        <div class="field">
+          <label for="outTitleInput">ログタイトル</label>
+          <input type="text" id="outTitleInput" placeholder="例: ソーサリー！ キャンペーン">
+        </div>
+
+        <div class="field">
+          <label for="outSubInput">サブタイトル（任意）</label>
+          <input type="text" id="outSubInput" placeholder="例: AFF2e チャットログ">
+        </div>
+      </div>
+
+      <div class="form-grid" style="margin-top: 14px;">
+        <div class="field">
+          <label>アイコン表示方式</label>
+          <div class="radio-stack">
+            <label class="radio-item">
+              <input type="radio" name="iconMode" value="embed" checked>
+              <div>
+                <strong>すべてのアイコンを埋め込む</strong>
+                <span class="radio-desc">ZIP内の画像を縮小・最適化してHTML内に埋め込みます（画像なし発言は文字アイコン）</span>
+              </div>
+            </label>
+            <label class="radio-item">
+              <input type="radio" name="iconMode" value="initials">
+              <div>
+                <strong>すべて代わりの文字アイコンにする</strong>
+                <span class="radio-desc">画像データを埋め込まず、発言者ごとの色付きイニシャルアイコンを表示します（軽量）</span>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>GM / DR 扱い（左端に金色ラインを入れる発言者）</label>
+          <div class="gm-chips" id="gmChips"></div>
+          <div style="margin-top: 8px; display: flex; align-items: center; gap: 8px;">
+            <label for="gmBadgeInput" style="white-space: nowrap; font-weight: 600;">バッジ表記:</label>
+            <input type="text" id="gmBadgeInput" value="GM" style="max-width: 110px;">
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2 class="panel-title">3. 検出されたセッション（日付ごと・名前は任意）</h2>
+      <div class="field-hint">各セッションに任意の名前を付けられます。空欄のままにすると日付のみが表示されます。</div>
+      <div class="session-table-wrap">
+        <table class="session-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>日時</th>
+              <th>発言数</th>
+              <th class="sess-preview">冒頭</th>
+              <th>セッション名（任意）</th>
+            </tr>
+          </thead>
+          <tbody id="sessionTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2 class="panel-title">4. HTMLチャットログ出力</h2>
+      <div class="actions-row">
+        <div class="field" style="flex: 1 1 260px;">
+          <label for="outFileInput">ダウンロードファイル名</label>
+          <input type="text" id="outFileInput" value="udonarium_chat_log.html">
+        </div>
+        <button class="primary-btn" id="buildBtn">HTMLチャットログを作成してダウンロード</button>
+      </div>
+      <div id="buildStatus" class="status-bar"></div>
+    </section>
+  </div>
+</div>
+
+<script>
+// ===== Pure JS ZIP Reader (Stored + Deflate-Raw via DecompressionStream) =====
+async function readZipIndex(buffer) {
+  const view = new DataView(buffer);
+  const bytes = new Uint8Array(buffer);
+  const minPos = Math.max(0, bytes.length - 65557);
+  let eocdPos = -1;
+  for (let i = bytes.length - 22; i >= minPos; i--) {
+    if (view.getUint32(i, true) === 0x06054b50) {
+      eocdPos = i;
+      break;
+    }
+  }
+  if (eocdPos < 0) throw new Error("ZIPの終端レコード (EOCD) が見つかりませんでした。");
+
+  let totalEntries = view.getUint16(eocdPos + 10, true);
+  let cdSize = view.getUint32(eocdPos + 12, true);
+  let cdOffset = view.getUint32(eocdPos + 16, true);
+
+  // Zip64 check
+  if (cdOffset === 0xffffffff || totalEntries === 0xffff) {
+    const locPos = eocdPos - 20;
+    if (locPos >= 0 && view.getUint32(locPos, true) === 0x07064b50) {
+      const z64Off = Number(view.getBigUint64(locPos + 8, true));
+      if (view.getUint32(z64Off, true) === 0x06064b50) {
+        totalEntries = Number(view.getBigUint64(z64Off + 32, true));
+        cdSize = Number(view.getBigUint64(z64Off + 40, true));
+        cdOffset = Number(view.getBigUint64(z64Off + 48, true));
+      }
+    }
+  }
+
+  const utf8Dec = new TextDecoder("utf-8", { fatal: true });
+  let sjisDec = null;
+  try { sjisDec = new TextDecoder("shift-jis"); } catch (_) {}
+
+  const entries = [];
+  let pos = cdOffset;
+  const cdEnd = cdOffset + cdSize;
+  while (pos < cdEnd && entries.length < totalEntries) {
+    if (view.getUint32(pos, true) !== 0x02014b50) break;
+    const flags = view.getUint16(pos + 8, true);
+    const method = view.getUint16(pos + 10, true);
+    const compSize = view.getUint32(pos + 20, true);
+    const uncompSize = view.getUint32(pos + 24, true);
+    const nameLen = view.getUint16(pos + 28, true);
+    const extraLen = view.getUint16(pos + 30, true);
+    const commentLen = view.getUint16(pos + 32, true);
+    const localOffset = view.getUint32(pos + 42, true);
+
+    const nameBytes = bytes.subarray(pos + 46, pos + 46 + nameLen);
+    let name;
+    if (flags & 0x0800) {
+      name = new TextDecoder("utf-8").decode(nameBytes);
+    } else {
+      try {
+        name = utf8Dec.decode(nameBytes);
+      } catch (_) {
+        name = sjisDec ? sjisDec.decode(nameBytes) : new TextDecoder("utf-8").decode(nameBytes);
+      }
+    }
+    entries.push({ name, method, compSize, uncompSize, localOffset });
+    pos += 46 + nameLen + extraLen + commentLen;
+  }
+  return entries;
+}
+
+async function extractZipEntry(buffer, entry) {
+  const view = new DataView(buffer);
+  const off = entry.localOffset;
+  if (view.getUint32(off, true) !== 0x04034b50) {
+    throw new Error("ZIPローカルヘッダが不正です: " + entry.name);
+  }
+  const nameLen = view.getUint16(off + 26, true);
+  const extraLen = view.getUint16(off + 28, true);
+  const dataStart = off + 30 + nameLen + extraLen;
+  const compSlice = new Uint8Array(buffer, dataStart, entry.compSize);
+
+  if (entry.method === 0) {
+    return new Uint8Array(compSlice);
+  }
+  if (entry.method === 8) {
+    if (typeof DecompressionStream === "undefined") {
+      throw new Error("お使いのブラウザは DecompressionStream に対応していません。");
+    }
+    const ds = new DecompressionStream("deflate-raw");
+    const writer = ds.writable.getWriter();
+    writer.write(compSlice);
+    writer.close();
+    const out = await new Response(ds.readable).arrayBuffer();
+    return new Uint8Array(out);
+  }
+  throw new Error("未対応のZIP圧縮方式です (method=" + entry.method + "): " + entry.name);
+}
+
+// ===== Converter State & Parsing =====
+const appState = {
+  zipBuffer: null,
+  zipEntries: [],
+  tabs: [], // { idx, name, msgs: [...] }
+  selectedTabIdx: 0,
+  sessions: [],
+  customNames: new Map(), // firstValidTs -> string
+  gmSpeakers: new Set(),
+  speakerStats: [],
+};
+
+const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
+
+function formatDateDisp(dt) {
+  const y = dt.getFullYear();
+  const m = String(dt.getMonth() + 1).padStart(2, "0");
+  const d = String(dt.getDate()).padStart(2, "0");
+  const w = WEEKDAYS[dt.getDay()];
+  return `${y}/${m}/${d} (${w})`;
+}
+
+function formatTsStr(dt) {
+  const y = dt.getFullYear();
+  const m = String(dt.getMonth() + 1).padStart(2, "0");
+  const d = String(dt.getDate()).padStart(2, "0");
+  const hh = String(dt.getHours()).padStart(2, "0");
+  const mm = String(dt.getMinutes()).padStart(2, "0");
+  const ss = String(dt.getSeconds()).padStart(2, "0");
+  return `${y}/${m}/${d} ${hh}:${mm}:${ss}`;
+}
+
+function formatHm(dt) {
+  return `${String(dt.getHours()).padStart(2, "0")}:${String(dt.getMinutes()).padStart(2, "0")}`;
+}
+
+function classifySysKind(tag, name, text) {
+  if (tag.includes("secret") || name.includes("(Secret)")) return "secret";
+  if (/大成功|クリティカル|決定的成功|自動成功/.test(text)) return "crit";
+  if (/ファンブル|致命的失敗|自動失敗/.test(text) || name.includes("ファンブル表")) return "fumble";
+  if (tag.includes("system success") || /(?:→|＞|>)\s*(?:成功|スペシャル)(?:\s|$)/.test(text)) return "success";
+  if (tag.includes("system failure") || /(?:→|＞|>)\s*失敗(?:\s|$)/.test(text)) return "fail";
+  if (/\d+\s*ダメージ/.test(text)) return "damage";
+  return "roll";
+}
+
+function parseChatXml(xmlText) {
+  const doc = new DOMParser().parseFromString(xmlText, "application/xml");
+  const err = doc.querySelector("parsererror");
+  if (err) throw new Error("XMLの解析に失敗しました。");
+
+  const tabElems = Array.from(doc.querySelectorAll("chat-tab"));
+  if (!tabElems.length) throw new Error("チャットタブ (<chat-tab>) が見つかりませんでした。");
+
+  const tabs = [];
+  let hasAff2e = false;
+
+  tabElems.forEach((tabEl, idx) => {
+    const tabName = tabEl.getAttribute("name") || `タブ ${idx + 1}`;
+    const chatEls = Array.from(tabEl.children).filter(el => el.tagName === "chat");
+    const msgs = chatEls.map((m, msgId) => {
+      const tsStrRaw = m.getAttribute("timestamp") || "0";
+      const rawTs = /^\d+$/.test(tsStrRaw) ? Number(tsStrRaw) : 0;
+      const tag = m.getAttribute("tag") || "";
+      if (tag.includes("AFF2e")) hasAff2e = true;
+      const isSys = tag.includes("system");
+      const speaker = m.getAttribute("name") || "";
+      const imageId = m.getAttribute("imageIdentifier") || "";
+      const color = m.getAttribute("color") || "";
+      const invFlag = (m.getAttribute("isInverseIcon") && m.getAttribute("isInverseIcon") !== "0") ? 1 : 0;
+      const text = m.textContent || "";
+      const sysKind = isSys ? classifySysKind(tag, speaker, text) : "";
+      return {
+        id: msgId,
+        rawTs,
+        tsStr: rawTs > 0 ? formatTsStr(new Date(rawTs)) : "",
+        speaker,
+        isSys,
+        sysKind,
+        imageId,
+        color,
+        invFlag,
+        text,
+      };
+    });
+    tabs.push({ idx, name: tabName, msgs });
+  });
+
+  return { tabs, hasAff2e };
+}
+
+function detectSessions(msgs, minGapMinutes) {
+  const gapMs = Math.max(1, minGapMinutes) * 60 * 1000;
+  const sessions = [];
+  let cur = null;
+  let lastValidTs = null;
+
+  for (let i = 0; i < msgs.length; i++) {
+    const m = msgs[i];
+    if (m.rawTs > 0 && lastValidTs !== null && (m.rawTs - lastValidTs) >= gapMs) {
+      sessions.push(cur);
+      cur = null;
+    }
+    if (!cur) {
+      cur = {
+        idx: sessions.length,
+        firstValidTs: m.rawTs > 0 ? m.rawTs : 0,
+        lastValidTs: m.rawTs > 0 ? m.rawTs : 0,
+        count: 0,
+        preview: "",
+        msgIndices: [],
+      };
+    }
+    if (m.rawTs > 0) {
+      if (cur.firstValidTs === 0) cur.firstValidTs = m.rawTs;
+      cur.lastValidTs = m.rawTs;
+      lastValidTs = m.rawTs;
+    }
+    cur.count++;
+    cur.msgIndices.push(i);
+    if (!cur.preview && !m.isSys && m.text.trim()) {
+      cur.preview = `${m.speaker}: ${m.text.trim().replace(/\s+/g, " ").slice(0, 48)}`;
+    }
+  }
+  if (cur) sessions.push(cur);
+
+  // Build display labels
+  for (const s of sessions) {
+    if (s.firstValidTs > 0) {
+      const d0 = new Date(s.firstValidTs);
+      const d1 = new Date(s.lastValidTs || s.firstValidTs);
+      s.dateLabel = formatDateDisp(d0);
+      const sameCalDay = d0.getFullYear() === d1.getFullYear() &&
+        d0.getMonth() === d1.getMonth() &&
+        d0.getDate() === d1.getDate();
+      const endPart = sameCalDay
+        ? formatHm(d1)
+        : `${String(d1.getMonth() + 1).padStart(2, "0")}/${String(d1.getDate()).padStart(2, "0")} ${formatHm(d1)}`;
+      s.spanLabel = `${s.dateLabel} ${formatHm(d0)} 〜 ${endPart}`;
+    } else {
+      s.dateLabel = `セッション ${s.idx + 1}`;
+      s.spanLabel = "日時情報なし";
+    }
+  }
+  return sessions;
+}
+
+function analyzeSpeakers(msgs) {
+  const counts = new Map();
+  const hasPinkGm = new Set();
+  for (const m of msgs) {
+    if (m.isSys || !m.speaker) continue;
+    counts.set(m.speaker, (counts.get(m.speaker) || 0) + 1);
+    if (m.color && m.color.toLowerCase() === "#ea0bd7") {
+      hasPinkGm.add(m.speaker);
+    }
+  }
+  const sorted = Array.from(counts.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 16)
+    .map(([name, count]) => ({ name, count }));
+
+  appState.speakerStats = sorted;
+  appState.gmSpeakers = new Set();
+  for (const { name } of sorted) {
+    if (
+      /^(GM|KP|DR|DM|進行|ナレーション)$/i.test(name) ||
+      /(?:^|[@＠\s_])(GM|KP|DR)(?:$|[@＠\s_])/i.test(name) ||
+      hasPinkGm.has(name)
+    ) {
+      appState.gmSpeakers.add(name);
+    }
+  }
+}
+
+function renderGmChips() {
+  const wrap = document.getElementById("gmChips");
+  wrap.innerHTML = appState.speakerStats.map(({ name }) => {
+    const active = appState.gmSpeakers.has(name);
+    return `<label class="gm-chip${active ? " active" : ""}">
+      <input type="checkbox" data-gm-name="${escapeAttr(name)}" ${active ? "checked" : ""}>
+      <span>${escapeHtml(name)}</span>
+    </label>`;
+  }).join("");
+}
+
+function renderSessionTable() {
+  const tab = appState.tabs[appState.selectedTabIdx];
+  if (!tab) return;
+  const minGap = Number(document.getElementById("gapInput").value) || 720;
+  appState.sessions = detectSessions(tab.msgs, minGap);
+
+  const tbody = document.getElementById("sessionTableBody");
+  tbody.innerHTML = appState.sessions.map(s => {
+    const key = String(s.firstValidTs || `idx_${s.idx}`);
+    const savedTitle = appState.customNames.get(key) || "";
+    return `<tr>
+      <td>${s.idx + 1}</td>
+      <td class="sess-span">${escapeHtml(s.spanLabel)}</td>
+      <td>${s.count.toLocaleString()}</td>
+      <td class="sess-preview" title="${escapeAttr(s.preview)}">${escapeHtml(s.preview || "—")}</td>
+      <td><input type="text" class="sess-name-input" data-sess-key="${escapeAttr(key)}" value="${escapeAttr(savedTitle)}" placeholder="任意（空欄時は日付のみ表示）"></td>
+    </tr>`;
+  }).join("");
+}
+
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function escapeAttr(str) {
+  return escapeHtml(str);
+}
+
+function setStatus(id, kind, msg) {
+  const el = document.getElementById(id);
+  el.className = `status-bar ${kind}`;
+  el.textContent = msg;
+}
+
+async function handleFile(file) {
+  if (!file) return;
+  setStatus("statusBar", "info", `読み込み中: ${file.name} ...`);
+  try {
+    const baseName = file.name.replace(/\.(zip|xml)$/i, "");
+    let xmlText = "";
+
+    if (/\.xml$/i.test(file.name)) {
+      appState.zipBuffer = null;
+      appState.zipEntries = [];
+      xmlText = await file.text();
+    } else {
+      const buf = await file.arrayBuffer();
+      const entries = await readZipIndex(buf);
+      appState.zipBuffer = buf;
+      appState.zipEntries = entries;
+
+      // Prefer fly_chat.xml or chat.xml
+      let chatEntry = entries.find(e => /(?:^|\/)(?:fly_chat|chat)\.xml$/i.test(e.name));
+      if (!chatEntry) {
+        for (const e of entries) {
+          if (!/\.xml$/i.test(e.name)) continue;
+          const bytes = await extractZipEntry(buf, e);
+          const txt = new TextDecoder("utf-8").decode(bytes);
+          if (txt.includes("<chat-tab-list")) {
+            chatEntry = e;
+            xmlText = txt;
+            break;
+          }
+        }
+      }
+      if (!chatEntry) throw new Error("ZIP内にチャットXML (fly_chat.xml / chat.xml) が見つかりませんでした。");
+      if (!xmlText) {
+        const bytes = await extractZipEntry(buf, chatEntry);
+        xmlText = new TextDecoder("utf-8").decode(bytes);
+      }
+    }
+
+    const { tabs, hasAff2e } = parseChatXml(xmlText);
+    appState.tabs = tabs;
+    appState.customNames.clear();
+
+    const tabSelect = document.getElementById("tabSelect");
+    tabSelect.innerHTML = tabs.map(t =>
+      `<option value="${t.idx}">${escapeHtml(t.name)} (${t.msgs.length.toLocaleString()}件)</option>`
+    ).join("");
+
+    // Preselect Main tab
+    const mainTab = tabs.find(t => /メイン/.test(t.name)) || tabs[0];
+    appState.selectedTabIdx = mainTab.idx;
+    tabSelect.value = String(mainTab.idx);
+
+    document.getElementById("outTitleInput").value = baseName.replace(/_\d{4}-\d{2}-\d{2}_\d{4}$/, "") || baseName;
+    document.getElementById("outSubInput").value = hasAff2e ? "AFF2e チャットログ" : "チャットログ";
+    document.getElementById("gmBadgeInput").value = hasAff2e ? "DR" : "GM";
+    document.getElementById("outFileInput").value = `${baseName}_チャットログ.html`;
+
+    analyzeSpeakers(mainTab.msgs);
+    renderGmChips();
+    renderSessionTable();
+
+    document.getElementById("configArea").classList.remove("hidden");
+    setStatus("statusBar", "ok", `読み込み完了: ${file.name}（${tabs.length}タブ検出）`);
+    setStatus("buildStatus", "", "");
+  } catch (err) {
+    console.error(err);
+    setStatus("statusBar", "err", `エラー: ${err.message || err}`);
+  }
+}
+
+async function resizeImageToDataUri(uint8Bytes) {
+  const blob = new Blob([uint8Bytes]);
+  const url = URL.createObjectURL(blob);
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("Image decode failed"));
+      el.src = url;
+    });
+    const maxDim = 128;
+    const scale = Math.min(1, maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+    const w = Math.max(1, Math.round((img.naturalWidth || maxDim) * scale));
+    const h = Math.max(1, Math.round((img.naturalHeight || maxDim) * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(img, 0, 0, w, h);
+    let dataUri = canvas.toDataURL("image/webp", 0.85);
+    if (!dataUri.startsWith("data:image/webp")) {
+      dataUri = canvas.toDataURL("image/png");
+    }
+    return dataUri;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+function safeJson(obj) {
+  return JSON.stringify(obj)
+    .replace(/<\//g, "<\\/")
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
+}
+
+function buildOutputHtml(config) {
+  const { title, subtitle, gmBadge, sessionsJson, iconsJson, msgsJson, castMapJson } = config;
+  return `<!DOCTYPE html>
+<html lang="ja" data-theme="light" data-size="md">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>${escapeHtml(title)}</title>
+<style>
+  :root {
+    --font-sans: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", system-ui, -apple-system, sans-serif;
+    --font-serif: "Hiragino Mincho ProN", "Yu Mincho", "MS PMincho", Georgia, serif;
+    --font-mono: "Cascadia Code", "Consolas", "SFMono-Regular", monospace;
+    --sidebar-w: 272px;
+    --msg-font-size: clamp(14.5px, 0.9rem + 0.2vw, 16px);
+  }
+
+  html[data-size="sm"] { --msg-font-size: clamp(13px, 0.82rem + 0.15vw, 14.5px); }
+  html[data-size="md"] { --msg-font-size: clamp(14.5px, 0.9rem + 0.2vw, 16px); }
+  html[data-size="lg"] { --msg-font-size: clamp(16.5px, 1.02rem + 0.25vw, 18.5px); }
+
+  html[data-theme="light"] {
+    --bg: #f7f3eb;
+    --bg-elev: #efe9dc;
+    --surface: #fffdf9;
+    --surface-alt: #f3ede1;
+    --gm-bg: #fcf8ec;
+    --gm-border: #c59b45;
+    --text: #26221e;
+    --text-muted: #6e6559;
+    --border: #dfd6c5;
+    --accent: #8c5a1b;
+    --accent-fg: #ffffff;
+    --accent-soft: rgba(140, 90, 27, 0.11);
+    --spell: #6a3d9a;
+    --card-shadow: 2px 3px 7px rgba(55, 42, 22, 0.09);
+    --c-gm: #9a6510;
+    --c-sys: #5d5852;
+    --dice-bg: #f5efe4;
+    --ok-bg: #e2f4e9; --ok-fg: #146c3a;
+    --fail-bg: #fbe7e8; --fail-fg: #a62632;
+    --crit-bg: #fef3c7; --crit-fg: #92400e;
+    --fumble-bg: #581c28; --fumble-fg: #ffe4e8;
+    --dmg-bg: #ffedd5; --dmg-fg: #9a3412;
+    --sec-bg: #ede9fe; --sec-fg: #5b21b6;
+  }
+
+  html[data-theme="dark"] {
+    --bg: #18181c;
+    --bg-elev: #202026;
+    --surface: #27272f;
+    --surface-alt: #212128;
+    --gm-bg: #2c2824;
+    --gm-border: #d4a84b;
+    --text: #e2e2e7;
+    --text-muted: #9e9eaa;
+    --border: #3a3a45;
+    --accent: #c92a42;
+    --accent-fg: #ffffff;
+    --accent-soft: rgba(201, 42, 66, 0.2);
+    --spell: #d896ff;
+    --card-shadow: 2px 3px 8px rgba(0, 0, 0, 0.42);
+    --c-gm: #e6ba5c;
+    --c-sys: #a8a8b5;
+    --dice-bg: #1f1f26;
+    --ok-bg: #163626; --ok-fg: #75e8ab;
+    --fail-bg: #421922; --fail-fg: #ff9aa8;
+    --crit-bg: #453010; --crit-fg: #fde068;
+    --fumble-bg: #8c1d32; --fumble-fg: #ffe4e8;
+    --dmg-bg: #452212; --dmg-fg: #fdba74;
+    --sec-bg: #2f1f4d; --sec-fg: #d8b4fe;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    line-height: 1.5;
+    overflow-x: hidden;
+  }
+
+  .mobile-header {
+    display: none;
+    background: var(--bg-elev);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 14px;
+    gap: 10px;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+  .mobile-brand-title { font-family: var(--font-serif); font-weight: 700; font-size: 16px; line-height: 1.3; }
+  .mobile-brand-sub { font-size: 11.5px; color: var(--text-muted); }
+  .toc-toggle-btn {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    padding: 7px 12px;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: var(--card-shadow);
+  }
+
+  .layout {
+    display: flex;
+    max-width: 1220px;
+    margin: 0 auto;
+    min-height: 100vh;
+  }
+  .sidebar {
+    width: var(--sidebar-w);
+    flex-shrink: 0;
+    border-right: 1px solid var(--border);
+    background: var(--bg);
+    padding: 18px 14px 36px;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .brand-box { padding-bottom: 14px; margin-bottom: 16px; border-bottom: 1px solid var(--border); }
+  .brand-title { font-family: var(--font-serif); font-weight: 700; font-size: 17px; letter-spacing: 0.03em; margin: 0; }
+  .brand-sub { font-size: 12px; color: var(--text-muted); margin-top: 3px; }
+  .side-section { margin-bottom: 20px; }
+  .side-title { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; color: var(--text-muted); margin: 0 0 8px 4px; }
+  .session-list { display: flex; flex-direction: column; gap: 3px; }
+  .sess-btn {
+    text-align: left;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text);
+    padding: 7px 9px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    width: 100%;
+    min-width: 0;
+  }
+  .sess-btn:hover { background: var(--surface-alt); }
+  .sess-btn.active { background: var(--surface); border-color: var(--accent); box-shadow: var(--card-shadow); }
+  .sess-btn-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--accent); }
+  .sess-btn-sub { font-size: 12.5px; color: var(--text); line-height: 1.35; overflow-wrap: anywhere; }
+
+  .side-ctrl-row { display: flex; flex-direction: column; gap: 10px; padding: 0 2px; }
+  .side-ctrl-group { display: flex; flex-direction: column; gap: 4px; }
+  .side-ctrl-label { font-size: 11.5px; color: var(--text-muted); }
+  .seg-ctrl { display: flex; background: var(--surface); border: 1px solid var(--border); padding: 2px; gap: 2px; }
+  .seg-btn { flex: 1; border: none; background: transparent; color: var(--text-muted); font-size: 12px; padding: 5px 6px; cursor: pointer; text-align: center; white-space: nowrap; }
+  .seg-btn:hover { color: var(--text); }
+  .seg-btn.active { background: var(--accent); color: var(--accent-fg); font-weight: 700; }
+
+  .toggle-list { display: flex; flex-direction: column; gap: 8px; padding: 2px 4px; }
+  .toggle-item { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text); cursor: pointer; user-select: none; }
+  .toggle-item input { accent-color: var(--accent); cursor: pointer; }
+
+  .main { flex: 1; min-width: 0; padding: 24px 28px 72px; }
+  .main-inner { max-width: 820px; width: 100%; margin: 0 auto; }
+
+  .chapter-banner {
+    background: var(--surface);
+    border-left: 4px solid var(--accent);
+    padding: 14px 18px;
+    margin-bottom: 16px;
+    box-shadow: var(--card-shadow);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .chapter-kicker { font-size: 12px; font-weight: 700; color: var(--accent); }
+  .chapter-title { font-family: var(--font-serif); font-size: clamp(17px, 1.1rem + 0.4vw, 21px); font-weight: 700; margin: 2px 0 0; min-width: 0; overflow-wrap: anywhere; }
+  .chapter-meta { font-size: 12.5px; color: var(--text-muted); }
+
+  .nav-cards { display: flex; justify-content: space-between; gap: 10px; margin: 14px 0; }
+  .nav-card-btn {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    padding: 8px 14px;
+    font-size: 13px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    text-align: left;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    box-shadow: var(--card-shadow);
+  }
+  .nav-card-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+  .nav-card-btn:disabled { opacity: 0.38; cursor: default; box-shadow: none; }
+
+  .session-divider {
+    margin: 28px 0 14px;
+    padding: 10px 14px;
+    background: var(--bg-elev);
+    font-family: var(--font-serif);
+    font-weight: 700;
+    font-size: 15px;
+    color: var(--accent);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    box-shadow: var(--card-shadow);
+  }
+
+  .log-stream { display: flex; flex-direction: column; gap: 10px; }
+
+  .msg-card {
+    display: flex;
+    gap: 12px;
+    padding: 12px 15px;
+    background: var(--surface);
+    box-shadow: var(--card-shadow);
+    content-visibility: auto;
+    contain-intrinsic-size: auto 76px;
+  }
+  .msg-card.is-gm { background: var(--gm-bg); border-left: 4px solid var(--gm-border); }
+  .msg-card.is-sys-standalone { background: var(--surface-alt); padding: 9px 15px; align-items: center; }
+
+  .avatar-col { flex-shrink: 0; width: 44px; padding-top: 2px; }
+  .avatar-img { width: 44px; height: 44px; object-fit: cover; object-position: top center; background: var(--bg-elev); display: block; }
+  .avatar-img.inv { transform: scaleX(-1); }
+  .avatar-fallback { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 16px; color: #fff; user-select: none; }
+
+  .msg-body { flex: 1; min-width: 0; }
+  .msg-head { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-bottom: 4px; }
+  .speaker-name { font-weight: 700; font-size: 14px; min-width: 0; overflow-wrap: anywhere; }
+  .role-badge { font-size: 10.5px; font-weight: 700; padding: 1px 6px; background: var(--accent-soft); color: var(--accent); }
+  .msg-time { font-size: 11.5px; color: var(--text-muted); margin-left: auto; font-variant-numeric: tabular-nums; }
+
+  .msg-lines { display: flex; flex-direction: column; gap: 7px; }
+  .msg-line {
+    font-size: var(--msg-font-size);
+    line-height: 1.75;
+    letter-spacing: 0.015em;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    min-width: 0;
+  }
+  .line-ts { font-size: 10.5px; color: var(--text-muted); margin-left: 8px; opacity: 0; transition: opacity 0.12s; }
+  .msg-line:hover .line-ts { opacity: 1; }
+  .spell-tag { color: var(--spell); font-weight: 600; }
+
+  .dice-box { margin-top: 4px; padding: 7px 11px; background: var(--dice-bg); font-size: 13.5px; line-height: 1.5; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .dice-cmd { font-family: var(--font-mono); font-size: 12.5px; color: var(--text-muted); overflow-wrap: anywhere; word-break: break-word; min-width: 0; }
+  .dice-res-row { display: flex; align-items: flex-start; gap: 8px; flex-wrap: wrap; min-width: 0; }
+  .dice-res-text { font-family: var(--font-mono); font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; flex: 1 1 140px; min-width: 0; }
+  .outcome-pill { font-size: 11.5px; font-weight: 700; padding: 2px 8px; white-space: nowrap; }
+  .out-success { background: var(--ok-bg); color: var(--ok-fg); }
+  .out-fail { background: var(--fail-bg); color: var(--fail-fg); }
+  .out-crit { background: var(--crit-bg); color: var(--crit-fg); }
+  .out-fumble { background: var(--fumble-bg); color: var(--fumble-fg); }
+  .out-damage { background: var(--dmg-bg); color: var(--dmg-fg); }
+  .out-secret { background: var(--sec-bg); color: var(--sec-fg); }
+  .out-roll { background: var(--border); color: var(--text-muted); }
+
+  .empty-state { text-align: center; padding: 48px 20px; color: var(--text-muted); background: var(--surface); box-shadow: var(--card-shadow); }
+  .to-top-btn { position: fixed; right: 18px; bottom: 20px; z-index: 35; width: 42px; height: 42px; border: 1px solid var(--border); background: var(--surface); color: var(--text); box-shadow: var(--card-shadow); cursor: pointer; font-size: 17px; display: none; align-items: center; justify-content: center; }
+  .to-top-btn.visible { display: flex; }
+
+  @media (max-width: 960px) {
+    .mobile-header { display: flex; }
+    .layout { flex-direction: column; }
+    .brand-box { display: none; }
+    .sidebar { display: none; position: static; width: 100%; height: auto; max-height: none; border-right: none; border-bottom: 1px solid var(--border); padding: 12px 14px 16px; }
+    .sidebar.open { display: block; }
+    .main { padding: 16px 14px 64px; }
+  }
+
+  @media (max-width: 520px) {
+    .main { padding: 12px 10px 64px; }
+    .chapter-banner { padding: 11px 13px; }
+    .msg-card { padding: 10px 11px; gap: 10px; }
+    .msg-card.is-sys-standalone { padding: 8px 11px; }
+    .avatar-col { width: 36px; }
+    .avatar-img, .avatar-fallback { width: 36px; height: 36px; font-size: 14px; }
+    .nav-cards { flex-direction: column; }
+    .nav-card-btn { width: 100%; justify-content: space-between; }
+    .msg-time { margin-left: 0; width: 100%; font-size: 11px; }
+  }
+
+  @media print {
+    .mobile-header, .sidebar, .nav-cards, .to-top-btn { display: none !important; }
+    .msg-card { break-inside: avoid; box-shadow: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="mobile-header">
+  <div>
+    <div class="mobile-brand-title">${escapeHtml(title)}</div>
+    <div class="mobile-brand-sub">${escapeHtml(subtitle)}</div>
+  </div>
+  <button class="toc-toggle-btn" id="tocToggleBtn" aria-expanded="false">目次・表示設定 ▾</button>
+</div>
+
+<div class="layout">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand-box">
+      <h1 class="brand-title">${escapeHtml(title)}</h1>
+      <div class="brand-sub">${escapeHtml(subtitle)}</div>
+    </div>
+
+    <div class="side-section">
+      <h3 class="side-title">セッション目次</h3>
+      <div class="session-list" id="sessionList"></div>
+    </div>
+
+    <div class="side-section">
+      <h3 class="side-title">表示設定</h3>
+      <div class="side-ctrl-row">
+        <div class="side-ctrl-group">
+          <span class="side-ctrl-label">カラーモード</span>
+          <div class="seg-ctrl" id="themeCtrl">
+            <button class="seg-btn" data-theme="light">ライト</button>
+            <button class="seg-btn" data-theme="dark">ダーク</button>
+          </div>
+        </div>
+        <div class="side-ctrl-group">
+          <span class="side-ctrl-label">文字サイズ</span>
+          <div class="seg-ctrl" id="sizeCtrl">
+            <button class="seg-btn" data-size="sm">小</button>
+            <button class="seg-btn" data-size="md">標準</button>
+            <button class="seg-btn" data-size="lg">大</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="side-section">
+      <h3 class="side-title">表示オプション</h3>
+      <div class="toggle-list">
+        <label class="toggle-item"><input type="checkbox" id="optPairDice" checked> ダイスコマンドと結果を統合</label>
+        <label class="toggle-item"><input type="checkbox" id="optGroupConsec" checked> 連続発言をまとめる</label>
+        <label class="toggle-item"><input type="checkbox" id="optShowDice" checked> 🎲 ダイス・判定を表示</label>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main" id="mainArea">
+    <div class="main-inner">
+      <div id="bannerWrap"></div>
+      <div id="topNavWrap"></div>
+      <div class="log-stream" id="logStream"></div>
+      <div id="bottomNavWrap"></div>
+    </div>
+  </main>
+</div>
+
+<button class="to-top-btn" id="toTopBtn" title="一番上へ">↑</button>
+
+<script>
+const GM_BADGE = ${safeJson(gmBadge)};
+// [dateLabel, spanLabel, customTitle]
+const SESSIONS = ${sessionsJson};
+const ICONS = ${iconsJson};
+const SPEAKER_COLORS = ${castMapJson};
+// [id, sessionIdx, tsStr, rawTs, speakerName, isGm, iconKey, invFlag, sysKind, text]
+const RAW_MSGS = ${msgsJson};
+
+const OUTCOME_BADGES = {
+  crit:    { cls: "out-crit",   text: "✨ 大成功！" },
+  fumble:  { cls: "out-fumble", text: "💥 ファンブル！" },
+  success: { cls: "out-success",text: "✔ 成功" },
+  fail:    { cls: "out-fail",   text: "✖ 失敗" },
+  damage:  { cls: "out-damage", text: "⚔️ ダメージ" },
+  secret:  { cls: "out-secret", text: "🔒 Secret" },
+  roll:    { cls: "out-roll",   text: "🎲 判定" },
+};
+
+const state = {
+  session: SESSIONS.length > 0 ? 0 : "all",
+  pairDice: true,
+  groupConsec: true,
+  showDice: true,
+};
+
+function speakerColor(speakerName, isGm, isSys) {
+  if (isGm) return "var(--c-gm)";
+  if (isSys) return "var(--c-sys)";
+  const isDark = document.documentElement.dataset.theme === "dark";
+  if (SPEAKER_COLORS[speakerName]) {
+    return isDark ? SPEAKER_COLORS[speakerName][1] : SPEAKER_COLORS[speakerName][0];
+  }
+  const base = speakerName.replace(/[_\\s]*\\d+$/, "");
+  let h = 0;
+  for (let i = 0; i < base.length; i++) h = (h * 31 + base.charCodeAt(i)) >>> 0;
+  const hue = h % 330;
+  return isDark ? \`hsl(\${hue}, 64%, 72%)\` : \`hsl(\${hue}, 58%, 34%)\`;
+}
+
+function escapeHtml(str) {
+  return str
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function formatRichText(text) {
+  return escapeHtml(text).replace(/《([^》\\n]+)》/g, '<span class="spell-tag">《$1》</span>');
+}
+
+function extractSysActor(sysSpeaker) {
+  const m = sysSpeaker.match(/^[^:：]+?\\s*[:：]\\s*(.+?)(?:\\s*\\(Secret\\))?$/);
+  return m ? m[1].trim() : "";
+}
+
+function buildRenderItems() {
+  const items = [];
+  for (let i = 0; i < RAW_MSGS.length; i++) {
+    const m = RAW_MSGS[i];
+    const isSys = m[8] !== "";
+    if (!isSys && state.pairDice && i + 1 < RAW_MSGS.length) {
+      const nxt = RAW_MSGS[i + 1];
+      if (nxt[8] !== "" && Math.abs(nxt[3] - m[3]) <= 8000) {
+        const actor = extractSysActor(nxt[4]);
+        if (actor && actor === m[4]) {
+          items.push({
+            id: m[0], sessionIdx: m[1], tsStr: m[2], rawTs: m[3],
+            speaker: m[4], isGm: m[5], iconKey: m[6], invFlag: m[7], sysKind: "",
+            lines: [{ id: m[0], text: m[9], ts: m[2], dice: { kind: nxt[8], text: nxt[9] } }],
+          });
+          i++;
+          continue;
+        }
+      }
+    }
+    items.push({
+      id: m[0], sessionIdx: m[1], tsStr: m[2], rawTs: m[3],
+      speaker: m[4], isGm: m[5], iconKey: m[6], invFlag: m[7], sysKind: m[8],
+      lines: [{ id: m[0], text: m[9], ts: m[2], dice: null }],
+    });
+  }
+
+  const filtered = items.filter(it => {
+    if (!state.showDice && it.sysKind !== "") return false;
+    if (state.session !== "all") return it.sessionIdx === state.session;
+    return true;
+  });
+
+  if (!state.groupConsec) return filtered;
+
+  const grouped = [];
+  for (const it of filtered) {
+    const prev = grouped[grouped.length - 1];
+    if (
+      prev && prev.sysKind === "" && it.sysKind === "" &&
+      prev.sessionIdx === it.sessionIdx && prev.speaker === it.speaker &&
+      prev.iconKey === it.iconKey && prev.invFlag === it.invFlag &&
+      (it.rawTs - prev.rawTs) <= 300000
+    ) {
+      prev.lines.push(it.lines[0]);
+      prev.rawTs = it.rawTs;
+    } else {
+      grouped.push(it);
+    }
+  }
+  return grouped;
+}
+
+function renderAvatar(iconKey, invFlag, speaker, color) {
+  if (iconKey && ICONS[iconKey]) {
+    return \`<img class="avatar-img\${invFlag ? " inv" : ""}" src="\${ICONS[iconKey]}" alt="" loading="lazy">\`;
+  }
+  const ch = (speaker || "?").charAt(0);
+  return \`<div class="avatar-fallback" style="background:\${color}">\${escapeHtml(ch)}</div>\`;
+}
+
+function renderCard(it) {
+  const isSysStandalone = it.sysKind !== "";
+  const color = speakerColor(it.speaker, it.isGm, isSysStandalone);
+  const classes = ["msg-card"];
+  if (it.isGm) classes.push("is-gm");
+  if (isSysStandalone) classes.push("is-sys-standalone");
+
+  let bodyHtml = "";
+  if (isSysStandalone) {
+    const badge = OUTCOME_BADGES[it.sysKind] || OUTCOME_BADGES.roll;
+    const l = it.lines[0];
+    bodyHtml = \`
+      <div class="msg-body">
+        <div class="msg-head">
+          <span class="speaker-name" style="color:\${color}">\${escapeHtml(it.speaker)}</span>
+          <span class="outcome-pill \${badge.cls}">\${badge.text}</span>
+          <span class="msg-time">\${escapeHtml(it.tsStr)}</span>
+        </div>
+        <div class="dice-box" style="margin-top:2px">
+          <div class="dice-res-text">\${formatRichText(l.text)}</div>
+        </div>
+      </div>\`;
+  } else {
+    const linesHtml = it.lines.map((l, idx) => {
+      const tsShort = l.ts ? l.ts.slice(11, 16) : "";
+      if (l.dice && state.showDice) {
+        const badge = OUTCOME_BADGES[l.dice.kind] || OUTCOME_BADGES.roll;
+        return \`
+          <div class="dice-box">
+            <div class="dice-cmd">\${formatRichText(l.text)}</div>
+            <div class="dice-res-row">
+              <span class="outcome-pill \${badge.cls}">\${badge.text}</span>
+              <span class="dice-res-text">\${formatRichText(l.dice.text)}</span>
+            </div>
+          </div>\`;
+      }
+      return \`<div class="msg-line">\${formatRichText(l.text)}\${idx > 0 && tsShort ? \`<span class="line-ts">\${tsShort}</span>\` : ""}</div>\`;
+    }).join("");
+
+    bodyHtml = \`
+      <div class="avatar-col">\${renderAvatar(it.iconKey, it.invFlag, it.speaker, color)}</div>
+      <div class="msg-body">
+        <div class="msg-head">
+          <span class="speaker-name" style="color:\${color}">\${escapeHtml(it.speaker)}</span>
+          \${it.isGm && GM_BADGE ? \`<span class="role-badge">\${escapeHtml(GM_BADGE)}</span>\` : ""}
+          <span class="msg-time">\${escapeHtml(it.tsStr)}</span>
+        </div>
+        <div class="msg-lines">\${linesHtml}</div>
+      </div>\`;
+  }
+  return \`<article class="\${classes.join(" ")}">\${bodyHtml}</article>\`;
+}
+
+function sessionDisplayLabel(s) {
+  return s[2] ? \`\${s[0]}：\${s[2]}\` : s[0];
+}
+
+function renderSidebar() {
+  const listEl = document.getElementById("sessionList");
+  let html = \`
+    <button class="sess-btn\${state.session === "all" ? " active" : ""}" data-sess="all">
+      <div class="sess-btn-top"><span>📚 すべてを一括表示</span></div>
+      <div class="sess-btn-sub">通読向け</div>
+    </button>\`;
+  for (let i = 0; i < SESSIONS.length; i++) {
+    const s = SESSIONS[i];
+    html += \`
+      <button class="sess-btn\${state.session === i ? " active" : ""}" data-sess="\${i}">
+        <div class="sess-btn-top"><span>\${escapeHtml(s[0])}</span></div>
+        \${s[2] ? \`<div class="sess-btn-sub">\${escapeHtml(s[2])}</div>\` : ""}
+      </button>\`;
+  }
+  listEl.innerHTML = html;
+}
+
+function renderSessionNav() {
+  if (state.session === "all" || SESSIONS.length <= 1) return "";
+  const idx = Number(state.session);
+  const prevBtn = idx > 0
+    ? \`<button class="nav-card-btn" data-nav-sess="\${idx - 1}">← \${escapeHtml(sessionDisplayLabel(SESSIONS[idx - 1]))}</button>\`
+    : \`<button class="nav-card-btn" disabled>← 最初の回</button>\`;
+  const nextBtn = idx < SESSIONS.length - 1
+    ? \`<button class="nav-card-btn" data-nav-sess="\${idx + 1}">\${escapeHtml(sessionDisplayLabel(SESSIONS[idx + 1]))} →</button>\`
+    : \`<button class="nav-card-btn" disabled>最新の回 →</button>\`;
+  return \`<div class="nav-cards">\${prevBtn}\${nextBtn}</div>\`;
+}
+
+function renderMain() {
+  const items = buildRenderItems();
+  const bannerWrap = document.getElementById("bannerWrap");
+
+  if (state.session === "all") {
+    const spanText = SESSIONS.length > 0
+      ? \`\${SESSIONS[0][0]} 〜 \${SESSIONS[SESSIONS.length - 1][0]}\`
+      : "";
+    bannerWrap.innerHTML = \`
+      <div class="chapter-banner">
+        <div>
+          <div class="chapter-kicker">チャットログ</div>
+          <h2 class="chapter-title">全\${SESSIONS.length}回 一括表示</h2>
+        </div>
+        \${spanText ? \`<div class="chapter-meta">\${escapeHtml(spanText)}</div>\` : ""}
+      </div>\`;
+  } else {
+    const s = SESSIONS[state.session];
+    bannerWrap.innerHTML = s[2]
+      ? \`<div class="chapter-banner"><div><div class="chapter-kicker">\${escapeHtml(s[1])}</div><h2 class="chapter-title">\${escapeHtml(s[2])}</h2></div></div>\`
+      : \`<div class="chapter-banner"><div><div class="chapter-kicker">\${escapeHtml(s[1])}</div><h2 class="chapter-title">\${escapeHtml(s[0])}</h2></div></div>\`;
+  }
+
+  document.getElementById("topNavWrap").innerHTML = renderSessionNav();
+  document.getElementById("bottomNavWrap").innerHTML = renderSessionNav();
+
+  const stream = document.getElementById("logStream");
+  if (items.length === 0) {
+    stream.innerHTML = \`<div class="empty-state">該当するメッセージがありません。</div>\`;
+    return;
+  }
+
+  const chunks = [];
+  let lastSess = null;
+  for (const it of items) {
+    if (state.session === "all" && it.sessionIdx !== lastSess && it.sessionIdx >= 0) {
+      lastSess = it.sessionIdx;
+      const s = SESSIONS[it.sessionIdx];
+      chunks.push(\`<div class="session-divider"><span>\${escapeHtml(sessionDisplayLabel(s))}</span><span style="font-size:12px;font-weight:500;color:var(--text-muted)">\${escapeHtml(s[1])}</span></div>\`);
+    }
+    chunks.push(renderCard(it));
+  }
+  stream.innerHTML = chunks.join("");
+}
+
+function renderAll() {
+  renderSidebar();
+  renderMain();
+}
+
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  localStorage.setItem("udon_log_theme", theme);
+  document.querySelectorAll("#themeCtrl .seg-btn").forEach(b => {
+    b.classList.toggle("active", b.dataset.theme === theme);
+  });
+}
+
+function applySize(size) {
+  document.documentElement.dataset.size = size;
+  localStorage.setItem("udon_log_size", size);
+  document.querySelectorAll("#sizeCtrl .seg-btn").forEach(b => {
+    b.classList.toggle("active", b.dataset.size === size);
+  });
+}
+
+document.getElementById("themeCtrl").addEventListener("click", e => {
+  const btn = e.target.closest("[data-theme]");
+  if (btn) { applyTheme(btn.dataset.theme); renderMain(); }
+});
+document.getElementById("sizeCtrl").addEventListener("click", e => {
+  const btn = e.target.closest("[data-size]");
+  if (btn) applySize(btn.dataset.size);
+});
+
+const sidebar = document.getElementById("sidebar");
+const tocToggleBtn = document.getElementById("tocToggleBtn");
+function closeMobileToc() {
+  sidebar.classList.remove("open");
+  tocToggleBtn.setAttribute("aria-expanded", "false");
+  tocToggleBtn.textContent = "目次・表示設定 ▾";
+}
+tocToggleBtn.addEventListener("click", () => {
+  const isOpen = sidebar.classList.toggle("open");
+  tocToggleBtn.setAttribute("aria-expanded", String(isOpen));
+  tocToggleBtn.textContent = isOpen ? "目次・表示設定 ▴" : "目次・表示設定 ▾";
+});
+
+document.getElementById("sessionList").addEventListener("click", e => {
+  const btn = e.target.closest("[data-sess]");
+  if (!btn) return;
+  state.session = btn.dataset.sess === "all" ? "all" : Number(btn.dataset.sess);
+  closeMobileToc();
+  renderAll();
+  window.scrollTo({ top: 0 });
+});
+
+document.getElementById("mainArea").addEventListener("click", e => {
+  const nav = e.target.closest("[data-nav-sess]");
+  if (nav) {
+    state.session = Number(nav.dataset.navSess);
+    renderAll();
+    window.scrollTo({ top: 0 });
+  }
+});
+
+document.getElementById("optPairDice").addEventListener("change", e => { state.pairDice = e.target.checked; renderMain(); });
+document.getElementById("optGroupConsec").addEventListener("change", e => { state.groupConsec = e.target.checked; renderMain(); });
+document.getElementById("optShowDice").addEventListener("change", e => { state.showDice = e.target.checked; renderMain(); });
+
+const toTopBtn = document.getElementById("toTopBtn");
+window.addEventListener("scroll", () => { toTopBtn.classList.toggle("visible", window.scrollY > 500); }, { passive: true });
+toTopBtn.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
+
+applyTheme(localStorage.getItem("udon_log_theme") === "dark" ? "dark" : "light");
+applySize(localStorage.getItem("udon_log_size") || "md");
+renderAll();
+<\/script>
+</body>
+</html>`;
+}
+
+// ===== UI Wiring =====
+const dropzone = document.getElementById("dropzone");
+const fileInput = document.getElementById("fileInput");
+
+dropzone.addEventListener("click", () => fileInput.click());
+dropzone.addEventListener("keydown", e => {
+  if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileInput.click(); }
+});
+dropzone.addEventListener("dragover", e => {
+  e.preventDefault();
+  dropzone.classList.add("dragover");
+});
+dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+dropzone.addEventListener("drop", e => {
+  e.preventDefault();
+  dropzone.classList.remove("dragover");
+  if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+    handleFile(e.dataTransfer.files[0]);
+  }
+});
+fileInput.addEventListener("change", () => {
+  if (fileInput.files && fileInput.files[0]) handleFile(fileInput.files[0]);
+});
+
+document.getElementById("tabSelect").addEventListener("change", e => {
+  appState.selectedTabIdx = Number(e.target.value);
+  const tab = appState.tabs[appState.selectedTabIdx];
+  if (tab) {
+    analyzeSpeakers(tab.msgs);
+    renderGmChips();
+    renderSessionTable();
+  }
+});
+
+document.getElementById("gapInput").addEventListener("input", () => {
+  renderSessionTable();
+});
+
+document.getElementById("sessionTableBody").addEventListener("input", e => {
+  const inp = e.target.closest(".sess-name-input");
+  if (inp) {
+    appState.customNames.set(inp.dataset.sessKey, inp.value.trim());
+  }
+});
+
+document.getElementById("gmChips").addEventListener("change", e => {
+  const cb = e.target.closest("[data-gm-name]");
+  if (!cb) return;
+  const nm = cb.dataset.gmName;
+  if (cb.checked) appState.gmSpeakers.add(nm);
+  else appState.gmSpeakers.delete(nm);
+  cb.closest(".gm-chip").classList.toggle("active", cb.checked);
+});
+
+document.getElementById("toolThemeCtrl").addEventListener("click", e => {
+  const btn = e.target.closest("[data-theme]");
+  if (!btn) return;
+  document.documentElement.dataset.theme = btn.dataset.theme;
+  document.querySelectorAll("#toolThemeCtrl .seg-btn").forEach(b => {
+    b.classList.toggle("active", b.dataset.theme === btn.dataset.theme);
+  });
+});
+
+document.getElementById("buildBtn").addEventListener("click", async () => {
+  const tab = appState.tabs[appState.selectedTabIdx];
+  if (!tab) return;
+  const btn = document.getElementById("buildBtn");
+  btn.disabled = true;
+  setStatus("buildStatus", "info", "HTMLを生成しています...");
+
+  try {
+    const iconMode = document.querySelector('input[name="iconMode"]:checked').value;
+    const iconsDict = {};
+    const iidToKey = new Map();
+
+    if (iconMode === "embed" && appState.zipBuffer) {
+      const zipByBase = new Map();
+      for (const e of appState.zipEntries) {
+        const fname = e.name.split("/").pop();
+        const dot = fname.lastIndexOf(".");
+        if (dot > 0) {
+          zipByBase.set(fname.slice(0, dot), e);
+        }
+      }
+      const uniqueIds = [];
+      const seen = new Set();
+      for (const m of tab.msgs) {
+        if (m.imageId && zipByBase.has(m.imageId) && !seen.has(m.imageId)) {
+          seen.add(m.imageId);
+          uniqueIds.push(m.imageId);
+        }
+      }
+
+      for (let i = 0; i < uniqueIds.length; i++) {
+        setStatus("buildStatus", "info", `アイコンを最適化中 (${i + 1} / ${uniqueIds.length})...`);
+        const iid = uniqueIds[i];
+        const key = `i${i}`;
+        try {
+          const bytes = await extractZipEntry(appState.zipBuffer, zipByBase.get(iid));
+          iconsDict[key] = await resizeImageToDataUri(bytes);
+          iidToKey.set(iid, key);
+        } catch (imgErr) {
+          console.warn("Skip icon", iid, imgErr);
+        }
+      }
+    }
+
+    // Build message -> sessionIdx map
+    const msgToSess = new Array(tab.msgs.length).fill(0);
+    const sessionsArr = appState.sessions.map((s, sIdx) => {
+      for (const mi of s.msgIndices) msgToSess[mi] = sIdx;
+      const key = String(s.firstValidTs || `idx_${s.idx}`);
+      const customTitle = appState.customNames.get(key) || "";
+      return [s.dateLabel, s.spanLabel, customTitle];
+    });
+
+    // Assign balanced Light/Dark colors for top non-GM speakers
+    const LIGHT_PALETTE = ["#6d3b9e", "#127866", "#b82d46", "#1e5cb3", "#a84d1a", "#7c4d12", "#2b6e44", "#8f2c6f"];
+    const DARK_PALETTE  = ["#c79eff", "#52d6bb", "#ff6b84", "#78b3ff", "#f7a270", "#e6b86a", "#6ee79c", "#f48cd2"];
+    const castMap = {};
+    let pIdx = 0;
+    for (const { name } of appState.speakerStats) {
+      if (appState.gmSpeakers.has(name)) continue;
+      castMap[name] = [LIGHT_PALETTE[pIdx % LIGHT_PALETTE.length], DARK_PALETTE[pIdx % DARK_PALETTE.length]];
+      pIdx++;
+    }
+
+    const compactMsgs = tab.msgs.map((m, idx) => [
+      m.id,
+      msgToSess[idx],
+      m.tsStr,
+      m.rawTs,
+      m.speaker,
+      appState.gmSpeakers.has(m.speaker) ? 1 : 0,
+      iidToKey.get(m.imageId) || "",
+      m.invFlag,
+      m.sysKind,
+      m.text,
+    ]);
+
+    const html = buildOutputHtml({
+      title: document.getElementById("outTitleInput").value.trim() || "ユドナリウム チャットログ",
+      subtitle: document.getElementById("outSubInput").value.trim() || tab.name,
+      gmBadge: document.getElementById("gmBadgeInput").value.trim(),
+      sessionsJson: safeJson(sessionsArr),
+      iconsJson: safeJson(iconsDict),
+      msgsJson: safeJson(compactMsgs),
+      castMapJson: safeJson(castMap),
+    });
+
+    const outName = document.getElementById("outFileInput").value.trim() || "udonarium_chat_log.html";
+    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+    const dlUrl = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = dlUrl;
+    a.download = outName.endsWith(".html") ? outName : `${outName}.html`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(dlUrl), 5000);
+
+    setStatus("buildStatus", "ok", `生成完了: ${a.download}（アイコン ${Object.keys(iconsDict).length}件 / ${sessionsArr.length}セッション）`);
+  } catch (err) {
+    console.error(err);
+    setStatus("buildStatus", "err", `生成エラー: ${err.message || err}`);
+  } finally {
+    btn.disabled = false;
+  }
+});
+</script>
+</body>
+</html>
